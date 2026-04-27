@@ -110,17 +110,27 @@ def retrieve_matching_data(payload):
         params.append(f"%T{str(utc_hour).zfill(2)}%")
 
     query = f"""
-        SELECT
-            MAX(temperature) AS highest_forecast,
-            MIN(temperature) AS lowest_forecast,
-            CAST(strftime('%H', forecast_ts_start) AS INTEGER) AS utc_hour,
-            DATE(forecast_ts_start) AS date
-        FROM hourly_weather
-        WHERE {' AND '.join(filters)}
+    SELECT
+        max_t.temperature      AS highest_forecast,
+        max_t.forecast_ts_start AS highest_ts,
+        min_t.temperature      AS lowest_forecast,
+        min_t.forecast_ts_start AS lowest_ts
+    FROM
+        (SELECT temperature, forecast_ts_start
+         FROM hourly_weather
+         WHERE {' AND '.join(filters)}
+         ORDER BY temperature DESC
+         LIMIT 1) AS max_t,
+
+        (SELECT temperature, forecast_ts_start
+         FROM hourly_weather
+         WHERE {' AND '.join(filters)}
+         ORDER BY temperature ASC
+         LIMIT 1) AS min_t
     """
 
     with get_conn() as conn:
-        row = conn.execute(query, params).fetchone()
+        row = conn.execute(query, params + params).fetchone()
 
     if row is None or row["highest_forecast"] is None:
         return {
@@ -131,10 +141,12 @@ def retrieve_matching_data(payload):
     return {
         "lat": lat,
         "lon": lon,
-        "date": row["date"],
-        "utc_hour": row["utc_hour"],
         "highest_forecast": row["highest_forecast"],
+        "highest_date": row["highest_ts"][:10],
+        "highest_utc_hour": int(row["highest_ts"][11:13]),
         "lowest_forecast": row["lowest_forecast"],
+        "lowest_date": row["lowest_ts"][:10],
+        "lowest_utc_hour": int(row["lowest_ts"][11:13]),
     }
 
 
