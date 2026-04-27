@@ -1,0 +1,15 @@
+services:
+  weather-svc:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app
+      - ./data:/data
+    command: gunicorn --bind 0.0.0.0:8000 --reload app:app
+  weather-scheduler:
+    build: .
+    volumes:
+      - ./:/app
+      - ./data:/data
+    command: python scheduler.py
